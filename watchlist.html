@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Watchlist — StockPulse</title>
+    <meta name="description"
+        content="Save and track your favourite BSE/NSE stocks in one place. Monitor prices, changes, and key metrics at a glance.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="watchlist.css">
+</head>
+
+<body>
+
+    <!-- ═══════════════════ NAVBAR ═══════════════════ -->
+    <nav class="navbar" id="navbar">
+        <div class="nav-brand">
+            <div class="brand-icon">
+                <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+                    <path d="M4 20L10 14L14 18L24 8" stroke="url(#grad)" stroke-width="2.5" stroke-linecap="round"
+                        stroke-linejoin="round" />
+                    <path d="M18 8H24V14" stroke="url(#grad)" stroke-width="2.5" stroke-linecap="round"
+                        stroke-linejoin="round" />
+                    <defs>
+                        <linearGradient id="grad" x1="4" y1="8" x2="24" y2="20">
+                            <stop stop-color="#00E5A0" />
+                            <stop offset="1" stop-color="#00B4D8" />
+                        </linearGradient>
+                    </defs>
+                </svg>
+            </div>
+            <span class="brand-name">StockPulse</span>
+        </div>
+        <div class="nav-links">
+            <a href="Index.html" class="nav-link">Dashboard</a>
+            <a href="markets.html" class="nav-link">Markets</a>
+            <a href="watchlist.html" class="nav-link active">Watchlist</a>
+        </div>
+        <div class="nav-time" id="nav-time">
+            <span class="market-status closed" id="market_status">● MARKET CLOSED</span>
+        </div>
+    </nav>
+
+    <!-- ═══════════════════ WATCHLIST HERO ═══════════════════ -->
+    <header class="wl-hero" id="wl-hero">
+        <div class="hero-bg-glow"></div>
+        <div class="wl-hero-content">
+            <div class="wl-hero-text">
+                <h1 class="wl-title">
+                    <span class="title-light">Your</span>
+                    <span class="title-gradient">Watchlist</span>
+                </h1>
+                <p class="wl-subtitle">Track your favourite stocks. Save companies and monitor their prices, changes,
+                    and key metrics — all in one place.</p>
+            </div>
+
+            <!-- Stats strip -->
+            <div class="wl-stats">
+                <div class="wl-stat">
+                    <span class="wl-stat-value" id="wl-total-count"></span>
+                    <span class="wl-stat-label">Stocks Saved</span>
+                </div>
+                <div class="wl-stat-divider"></div>
+                <div class="wl-stat">
+                    <span class="wl-stat-value positive" id="wl-gainers"></span>
+                    <span class="wl-stat-label">Gainers</span>
+                </div>
+                <div class="wl-stat-divider"></div>
+                <div class="wl-stat">
+                    <span class="wl-stat-value negative" id="wl-losers"></span>
+                    <span class="wl-stat-label">Losers</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ═══════════════════ ADD STOCK BAR ═══════════════════ -->
+    <section class="wl-add-section" id="wl-add-section">
+        <div class="wl-add-bar">
+            <div class="wl-add-input-wrap">
+                <svg class="wl-add-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+                <input type="text" id="wl-add-input" class="wl-add-input"
+                    placeholder="Add a company to your watchlist (e.g. Reliance, TCS)..." autocomplete="off">
+            </div>
+            <button class="wl-add-btn" id="wl-add-btn">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+                <span>Add to Watchlist</span>
+            </button>
+        </div>
+    </section>
+
+    <!-- ═══════════════════ WATCHLIST CONTENT ═══════════════════ -->
+    <main class="wl-container" id="wl-container">
+
+        <!-- ── Sort / Filter Bar ── -->
+        <div class="wl-toolbar" id="wl-toolbar">
+            <div class="wl-toolbar-left">
+                <h3 class="section-title">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+                    </svg>
+                    Saved Stocks
+                    <span class="wl-badge" id="wl-badge"></span>
+                </h3>
+            </div>
+            <div class="wl-toolbar-right">
+                <div class="wl-view-toggle">
+                    <button class="wl-view-btn active" id="view-grid" title="Grid view">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <rect x="3" y="3" width="7" height="7" />
+                            <rect x="14" y="3" width="7" height="7" />
+                            <rect x="3" y="14" width="7" height="7" />
+                            <rect x="14" y="14" width="7" height="7" />
+                        </svg>
+                    </button>
+                    <button class="wl-view-btn" id="view-list" title="List view">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <line x1="8" y1="6" x2="21" y2="6" />
+                            <line x1="8" y1="12" x2="21" y2="12" />
+                            <line x1="8" y1="18" x2="21" y2="18" />
+                            <line x1="3" y1="6" x2="3.01" y2="6" />
+                            <line x1="3" y1="12" x2="3.01" y2="12" />
+                            <line x1="3" y1="18" x2="3.01" y2="18" />
+                        </svg>
+                    </button>
+                </div>
+                <select class="wl-sort-select" id="wl-sort">
+                    <option value="name">Sort: Name</option>
+                    <option value="price-high">Price: High → Low</option>
+                    <option value="price-low">Price: Low → High</option>
+                    <option value="change">Change %</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- ── Watchlist Grid ── -->
+        <div class="wl-grid" id="wl-grid">
+
+            <!-- ── "Add More" Placeholder Card ── -->
+            <div class="wl-card wl-card-add" id="wl-card-add">
+                <div class="wl-card-add-inner">
+                    <div class="wl-add-plus-circle">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="12" y1="5" x2="12" y2="19" />
+                            <line x1="5" y1="12" x2="19" y2="12" />
+                        </svg>
+                    </div>
+                    <span class="wl-add-card-text">Add a Stock</span>
+                    <span class="wl-add-card-sub">Search & save companies to your watchlist</span>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- ══ Empty State (hidden when cards exist — shown when watchlist is empty) ══ -->
+        <!--
+        <div class="wl-empty" id="wl-empty">
+            <div class="wl-empty-icon">
+                <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+                </svg>
+            </div>
+            <h3 class="wl-empty-title">Your Watchlist is Empty</h3>
+            <p class="wl-empty-sub">Start tracking stocks by searching for a company above and adding it to your watchlist.</p>
+        </div>
+        -->
+
+    </main>
+
+    <!-- ═══════════════════ FOOTER ═══════════════════ -->
+    <footer class="footer" id="footer">
+        <div class="footer-content">
+            <p class="footer-text">Data sourced from public APIs. Prices may be delayed by 15 minutes.</p>
+            <p class="footer-copy">© 2026 StockPulse — Built for learning purposes</p>
+        </div>
+    </footer>
+
+    <script src="api.js"></script>
+    <script src="watchlist.js"></script>
+</body>
+</html>
