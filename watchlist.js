@@ -287,7 +287,7 @@ function renderWatchlist() {
                 </div>
                 <div class="wl-card-footer">
                     <span class="wl-card-sector">${item.sector}</span>
-                    <a href="Index.html?search=${encodeURIComponent(item.name)}" class="wl-card-detail-link">View Details →</a>
+                    <a href="index.html?search=${encodeURIComponent(item.name)}" class="wl-card-detail-link">View Details →</a>
                 </div>
             </div>
         `;
