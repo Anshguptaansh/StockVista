@@ -148,6 +148,24 @@ function performSearch(companyname) {
 
     setLoading(true);
 
+    // Filter out current company from query list
+    peerQueries = peerQueries.filter(q => !currentName.includes(q.toLowerCase()) && !q.toLowerCase().includes(currentName));
+
+    // Fetch peer quotes sequentially with 150ms delay to prevent rate limits
+    peerQueries.reduce((promiseChain, q) => {
+        return promiseChain.then(results => {
+            return new Promise(resolve => {
+                fetchStockData(q)
+                    .then(res => { if (res) results.push(res); })
+                    .catch(() => { })
+                    .finally(() => {
+                        setTimeout(() => resolve(results), 150);
+                    });
+            });
+        });
+    }, Promise.resolve([])).then(results => {
+        let validPeers = results.filter(p => p && p.companyName);
+
     fetchStockData(companyname)
         .then(data => {
             maindata = data;
@@ -297,43 +315,89 @@ function performSearch(companyname) {
 function renderPeerCompanies(data) {
     if (!peertablebody) return;
 
-    // Clear existing rows
-    peertablebody.innerHTML = "";
+    peertablebody.innerHTML = `<tr><td colspan="5" style="text-align:center; color: var(--text-muted); padding: 18px;">Loading peer companies...</td></tr>`;
 
-    let peers = data.peerCompanies || data.peers || [];
+    let sector = (data.sector || data.industry || "").toLowerCase();
+    let currentName = (data.companyName || "").toLowerCase();
 
-    if (peers.length === 0) {
-        peercount.textContent = "0 peers";
-        peertablebody.innerHTML = `<tr><td colspan="5" style="text-align:center; color: var(--text-muted); padding: 24px;">No peer data available</td></tr>`;
-        return;
+    let peerQueries = [];
+    if (/it|tech|software|computer/i.test(sector)) {
+        peerQueries = ["TCS", "Infosys", "Wipro", "HCL Tech"];
+    } else if (/bank|finan|credit|loan/i.test(sector)) {
+        peerQueries = ["HDFC Bank", "ICICI Bank", "State Bank of India", "Axis Bank"];
+    } else if (/energy|oil|refin|gas|coal|power/i.test(sector)) {
+        peerQueries = ["Coal India", "Reliance", "ONGC", "BPCL"];
+    } else if (/auto|motor|vehicle/i.test(sector)) {
+        peerQueries = ["Tata Motors", "Mahindra & Mahindra", "Maruti Suzuki", "Bajaj Auto"];
+    } else if (/pharma|health|drug/i.test(sector)) {
+        peerQueries = ["Cipla", "Sun Pharma", "Dr Reddys"];
+    } else if (/fmcg|consumer|food/i.test(sector)) {
+        peerQueries = ["Hindustan Unilever", "ITC", "Nestle India", "Britannia"];
+    } else {
+        peerQueries = ["TCS", "Reliance", "HDFC Bank", "Infosys"];
     }
 
-    peercount.textContent = `${peers.length} peers`;
+    peerQueries = peerQueries.filter(q => !currentName.includes(q.toLowerCase()) && !q.toLowerCase().includes(currentName));
 
-    peers.forEach(peer => {
-        let peerName = peer.companyName || peer.name || "—";
-        let peerCMP = peer.currentPrice || peer.cmp || peer.price || "—";
-        let peerChange = peer.percentChange || peer.change || 0;
-        let peerMCap = peer.marketCap || peer.mCap || "—";
-        let peerPE = peer.pe || peer.priceToEarnings || "—";
+    peerQueries.reduce((promiseChain, q) => {
+        return promiseChain.then(results => {
+            return new Promise(resolve => {
+                fetchStockData(q)
+                    .then(res => { if (res) results.push(res); })
+                    .catch(() => { })
+                    .finally(() => {
+                        setTimeout(() => resolve(results), 150);
+                    });
+            });
+        });
+    }, Promise.resolve([])).then(results => {
+        let validPeers = results.filter(p => p && p.companyName);
 
-        let changeClass = parseFloat(peerChange) >= 0 ? "positive" : "negative";
-        let changeSign = parseFloat(peerChange) >= 0 ? "+" : "";
-        let initials = peerName.split(" ").slice(0, 2).map(w => w[0]).join("").toUpperCase();
+        if (validPeers.length === 0) {
+            peercount.textContent = "0 peers";
+            peertablebody.innerHTML = `<tr><td colspan="5" style="text-align:center; color: var(--text-muted); padding: 24px;">No peer data available</td></tr>`;
+            return;
+        }
 
-        let row = `
-            <tr>
+        peercount.textContent = `${validPeers.length} peers`;
+        peertablebody.innerHTML = "";
+
+        validPeers.forEach(peer => {
+            let sd = peer.stockDetailsReusableData || {};
+            let peerName = peer.companyName;
+            let peerCMP = peer.currentPrice?.NSE || peer.currentPrice?.BSE || "N/A";
+            let changeVal = parseFloat(sd.percentChange || 0);
+            let changeClass = changeVal >= 0 ? "positive" : "negative";
+            let changeStr = changeVal >= 0 ? `+${changeVal.toFixed(2)}%` : `${changeVal.toFixed(2)}%`;
+            let peerMCap = sd.marketCap ? `₹${sd.marketCap}` : "N/A";
+            let peerPE = sd.sectorPriceToEarningsValueRatio || "N/A";
+
+            let initials = getInitials(peerName);
+
+            let trElem = document.createElement('tr');
+            trElem.style.cursor = "pointer";
+            trElem.title = `Click to view ${peerName}`;
+            trElem.innerHTML = `
                 <td class="peer-name">
                     <span class="peer-logo">${initials}</span>
                     ${peerName}
                 </td>
-                <td class="mono">${peerCMP}</td>
-                <td class="change ${changeClass}">${changeSign}${peerChange}%</td>
+                <td class="mono">₹${peerCMP}</td>
+                <td class="change ${changeClass}">${changeStr}</td>
                 <td class="mono">${peerMCap}</td>
                 <td class="mono">${peerPE}</td>
-            </tr>
-        `;
-        peertablebody.insertAdjacentHTML("beforeend", row);
+            `;
+
+            trElem.addEventListener("click", () => {
+                companynameinp.value = peerName;
+                performSearch(peerName);
+            });
+
+            peertablebody.appendChild(trElem);
+        });
+    }).catch(() => {
+        peercount.textContent = "0 peers";
+        peertablebody.innerHTML = `<tr><td colspan="5" style="text-align:center; color: var(--text-muted); padding: 24px;">Unable to load peers</td></tr>`;
     });
 }
 

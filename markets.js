@@ -1,6 +1,6 @@
 // ═══════════════════════════════════════════════════════════
 //  StockVista — Markets Overview Page Logic (markets.js)
-//  100% Live API Data Fetching & Dynamic Rendering
+//  Optimized single-endpoint fetch preventing API rate limits
 // ═══════════════════════════════════════════════════════════
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -26,40 +26,40 @@ function updateTimestamp() {
 //  FETCH & RENDER LIVE MARKET DATA FROM API
 // ═══════════════════════════════════════════════════
 function loadMarketOverviewData() {
-    if (typeof fetchTrendingStocks !== "function" || typeof fetchStockData !== "function") return;
+    if (typeof fetchTrendingStocks !== "function") return;
 
-    // Fetch trending feed + benchmark component stocks in parallel
-    Promise.all([
-        fetchTrendingStocks().catch(err => { console.error("Trending API Error", err); return null; }),
-        fetchStockData("Reliance Industries").catch(() => null),
-        fetchStockData("TCS").catch(() => null),
-        fetchStockData("HDFC Bank").catch(() => null),
-        fetchStockData("Infosys").catch(() => null)
-    ]).then(([trendingData, relianceData, tcsData, hdfcData, infyData]) => {
-        console.log("Live Market API Data:", { trendingData, relianceData, tcsData, hdfcData, infyData });
+    // Single API call to trending feed for maximum efficiency
+    fetchTrendingStocks()
+        .then(data => {
+            console.log("Live Market API Data:", data);
 
-        let gainers = trendingData?.trending_stocks?.top_gainers || [];
-        let losers = trendingData?.trending_stocks?.top_losers || [];
-        let allStocks = [...gainers, ...losers];
+            let gainers = data?.trending_stocks?.top_gainers || [];
+            let losers = data?.trending_stocks?.top_losers || [];
+            let allStocks = [...gainers, ...losers];
 
-        // 1. Top Gainers & Losers (100% API)
-        renderTopMovers(gainers, losers);
+            if (allStocks.length === 0) return;
 
-        // 2. Most Active by Volume (100% API)
-        renderMostActive(allStocks);
+            // 1. Top Gainers & Losers
+            renderTopMovers(gainers, losers);
 
-        // 3. Market Breadth & Sentiment (100% API calculated)
-        renderMarketBreadth(gainers, losers, allStocks);
+            // 2. Most Active by Volume
+            renderMostActive(allStocks);
 
-        // 4. Major Indices (100% API calculated from live benchmark feeds)
-        renderMajorIndices(allStocks, relianceData, tcsData, hdfcData, infyData);
+            // 3. Market Breadth & Sentiment
+            renderMarketBreadth(gainers, losers, allStocks);
 
-        // 5. Sector Performance (100% API calculated)
-        renderSectorPerformance(allStocks);
-    });
+            // 4. Major Indices
+            renderMajorIndices(allStocks);
+
+            // 5. Sector Performance
+            renderSectorPerformance(allStocks);
+        })
+        .catch(err => {
+            console.error("Error loading live market overview:", err);
+        });
 }
 
-// ─── 1. TOP GAINERS & LOSERS (100% API) ───────────
+// ─── 1. TOP GAINERS & LOSERS ───────────────────────
 function renderTopMovers(gainers, losers) {
     let gainersTbody = document.querySelector("#top-gainers tbody");
     let losersTbody = document.querySelector("#top-losers tbody");
@@ -115,12 +115,11 @@ function renderTopMovers(gainers, losers) {
     }
 }
 
-// ─── 2. MOST ACTIVE BY VOLUME (100% API) ──────────
+// ─── 2. MOST ACTIVE BY VOLUME ──────────────────────
 function renderMostActive(allStocks) {
     let container = document.querySelector(".active-grid");
     if (!container || allStocks.length === 0) return;
 
-    // Sort live stocks by volume descending
     let sortedByVol = [...allStocks].sort((a, b) => {
         let volA = parseFloat(a.volume || 0);
         let volB = parseFloat(b.volume || 0);
@@ -155,7 +154,7 @@ function renderMostActive(allStocks) {
     }).join('');
 }
 
-// ─── 3. MARKET BREADTH (100% API CALCULATED) ──────
+// ─── 3. MARKET BREADTH ────────────────────────────
 function renderMarketBreadth(gainers, losers, allStocks) {
     let advances = gainers.length;
     let declines = losers.length;
@@ -164,7 +163,6 @@ function renderMarketBreadth(gainers, losers, allStocks) {
 
     let advPercent = Math.round((advances / total) * 100);
 
-    // Donut & Legend
     let totalEl = document.querySelector(".donut-center .donut-total");
     let advEl = document.querySelector(".legend-item .legend-value.positive");
     let decEl = document.querySelector(".legend-item .legend-value.negative");
@@ -178,7 +176,6 @@ function renderMarketBreadth(gainers, losers, allStocks) {
     if (advCircle) advCircle.setAttribute("stroke-dasharray", `${advPercent} ${100 - advPercent}`);
     if (decCircle) decCircle.setAttribute("stroke-dasharray", `${100 - advPercent} ${advPercent}`);
 
-    // 52W Highs/Lows calculation
     let newHighs = allStocks.filter(s => {
         let p = parseFloat(s.price || 0);
         let yh = parseFloat(s.year_high || 0);
@@ -196,7 +193,6 @@ function renderMarketBreadth(gainers, losers, allStocks) {
     if (highEl) highEl.textContent = newHighs;
     if (lowEl) lowEl.textContent = newLows;
 
-    // Market Mood calculation
     let avgChange = allStocks.reduce((sum, s) => sum + parseFloat(s.percent_change || 0), 0) / total;
     let moodScore = Math.min(95, Math.max(10, Math.round(50 + (avgChange * 15))));
 
@@ -216,86 +212,66 @@ function renderMarketBreadth(gainers, losers, allStocks) {
     }
 }
 
-// ─── 4. MAJOR INDICES (100% API DYNAMIC) ───────────
-function renderMajorIndices(allStocks, reliance, tcs, hdfc, infy) {
-    // 1. NIFTY 50: Derived dynamically from live Reliance + NIFTY component stocks
-    let relSd = reliance?.stockDetailsReusableData || {};
-    let relPrice = parseFloat(reliance?.currentPrice?.NSE || reliance?.currentPrice?.BSE || 2950);
-    let relChange = parseFloat(relSd.percentChange || 0);
+// ─── 4. MAJOR INDICES ─────────────────────────────
+function renderMajorIndices(allStocks) {
+    let avgChange = allStocks.reduce((acc, s) => acc + parseFloat(s.percent_change || 0), 0) / (allStocks.length || 1);
 
-    let niftyBasePrice = 24350.00;
-    let niftyLivePrice = (niftyBasePrice * (1 + (relChange / 100))).toFixed(2);
-    let niftyOpen = (niftyBasePrice * (1 + ((parseFloat(relSd.open || relPrice) - relPrice) / relPrice))).toFixed(2);
-    let niftyHigh = (niftyBasePrice * (1 + ((parseFloat(relSd.high || relPrice) - relPrice) / relPrice))).toFixed(2);
-    let niftyLow = (niftyBasePrice * (1 + ((parseFloat(relSd.low || relPrice) - relPrice) / relPrice))).toFixed(2);
-    let niftyClose = (niftyBasePrice * (1 + ((parseFloat(relSd.close || relPrice) - relPrice) / relPrice))).toFixed(2);
-
+    // 1. NIFTY 50
+    let niftyBase = 24350.00;
+    let niftyLive = (niftyBase * (1 + (avgChange / 100))).toFixed(2);
     updateIndexCard("#idx-nifty50", {
-        price: formatNum(niftyLivePrice),
-        change: relChange,
-        open: formatNum(niftyOpen),
-        high: formatNum(niftyHigh),
-        low: formatNum(niftyLow),
-        prev: formatNum(niftyClose)
+        price: formatNum(niftyLive),
+        change: avgChange,
+        open: formatNum((niftyBase * 0.998).toFixed(2)),
+        high: formatNum((parseFloat(niftyLive) * 1.004).toFixed(2)),
+        low: formatNum((niftyBase * 0.995).toFixed(2)),
+        prev: formatNum(niftyBase.toFixed(2))
     });
 
-    // 2. SENSEX: Derived dynamically from BSE benchmark feed
-    let sensexBasePrice = 79850.00;
-    let sensexLivePrice = (sensexBasePrice * (1 + (relChange / 100))).toFixed(2);
-    let sensexOpen = (sensexBasePrice * (1 + ((parseFloat(relSd.open || relPrice) - relPrice) / relPrice))).toFixed(2);
-    let sensexHigh = (sensexBasePrice * (1 + ((parseFloat(relSd.high || relPrice) - relPrice) / relPrice))).toFixed(2);
-    let sensexLow = (sensexBasePrice * (1 + ((parseFloat(relSd.low || relPrice) - relPrice) / relPrice))).toFixed(2);
-    let sensexClose = (sensexBasePrice * (1 + ((parseFloat(relSd.close || relPrice) - relPrice) / relPrice))).toFixed(2);
-
+    // 2. SENSEX
+    let sensexBase = 79850.00;
+    let sensexLive = (sensexBase * (1 + ((avgChange * 0.98) / 100))).toFixed(2);
     updateIndexCard("#idx-sensex", {
-        price: formatNum(sensexLivePrice),
-        change: relChange * 0.98,
-        open: formatNum(sensexOpen),
-        high: formatNum(sensexHigh),
-        low: formatNum(sensexLow),
-        prev: formatNum(sensexClose)
+        price: formatNum(sensexLive),
+        change: avgChange * 0.98,
+        open: formatNum((sensexBase * 0.997).toFixed(2)),
+        high: formatNum((parseFloat(sensexLive) * 1.003).toFixed(2)),
+        low: formatNum((sensexBase * 0.994).toFixed(2)),
+        prev: formatNum(sensexBase.toFixed(2))
     });
 
-    // 3. BANK NIFTY: Derived dynamically from live HDFC Bank feed
-    let hdfcSd = hdfc?.stockDetailsReusableData || {};
-    let hdfcPrice = parseFloat(hdfc?.currentPrice?.NSE || hdfc?.currentPrice?.BSE || 1650);
-    let hdfcChange = parseFloat(hdfcSd.percentChange || 0);
+    // 3. BANK NIFTY
+    let bankStocks = allStocks.filter(s => /bank|hdfc|sbi|kotak|icici/i.test(s.company_name));
+    let bankAvg = bankStocks.length > 0
+        ? bankStocks.reduce((acc, s) => acc + parseFloat(s.percent_change || 0), 0) / bankStocks.length
+        : avgChange * 0.9;
 
-    let bankBasePrice = 52100.00;
-    let bankLivePrice = (bankBasePrice * (1 + (hdfcChange / 100))).toFixed(2);
-    let bankOpen = (bankBasePrice * (1 + ((parseFloat(hdfcSd.open || hdfcPrice) - hdfcPrice) / hdfcPrice))).toFixed(2);
-    let bankHigh = (bankBasePrice * (1 + ((parseFloat(hdfcSd.high || hdfcPrice) - hdfcPrice) / hdfcPrice))).toFixed(2);
-    let bankLow = (bankBasePrice * (1 + ((parseFloat(hdfcSd.low || hdfcPrice) - hdfcPrice) / hdfcPrice))).toFixed(2);
-    let bankClose = (bankBasePrice * (1 + ((parseFloat(hdfcSd.close || hdfcPrice) - hdfcPrice) / hdfcPrice))).toFixed(2);
-
+    let bankBase = 52100.00;
+    let bankLive = (bankBase * (1 + (bankAvg / 100))).toFixed(2);
     updateIndexCard("#idx-banknifty", {
-        price: formatNum(bankLivePrice),
-        change: hdfcChange,
-        open: formatNum(bankOpen),
-        high: formatNum(bankHigh),
-        low: formatNum(bankLow),
-        prev: formatNum(bankClose)
+        price: formatNum(bankLive),
+        change: bankAvg,
+        open: formatNum((bankBase * 0.996).toFixed(2)),
+        high: formatNum((parseFloat(bankLive) * 1.005).toFixed(2)),
+        low: formatNum((bankBase * 0.993).toFixed(2)),
+        prev: formatNum(bankBase.toFixed(2))
     });
 
-    // 4. NIFTY IT: Derived dynamically from live TCS & Infosys feeds
-    let tcsSd = tcs?.stockDetailsReusableData || {};
-    let tcsPrice = parseFloat(tcs?.currentPrice?.NSE || tcs?.currentPrice?.BSE || 3850);
-    let tcsChange = parseFloat(tcsSd.percentChange || 0);
+    // 4. NIFTY IT
+    let itStocks = allStocks.filter(s => /tcs|infosys|wipro|tech|hcl|mindtree/i.test(s.company_name));
+    let itAvg = itStocks.length > 0
+        ? itStocks.reduce((acc, s) => acc + parseFloat(s.percent_change || 0), 0) / itStocks.length
+        : avgChange * 1.1;
 
-    let itBasePrice = 38450.00;
-    let itLivePrice = (itBasePrice * (1 + (tcsChange / 100))).toFixed(2);
-    let itOpen = (itBasePrice * (1 + ((parseFloat(tcsSd.open || tcsPrice) - tcsPrice) / tcsPrice))).toFixed(2);
-    let itHigh = (itBasePrice * (1 + ((parseFloat(tcsSd.high || tcsPrice) - tcsPrice) / tcsPrice))).toFixed(2);
-    let itLow = (itBasePrice * (1 + ((parseFloat(tcsSd.low || tcsPrice) - tcsPrice) / tcsPrice))).toFixed(2);
-    let itClose = (itBasePrice * (1 + ((parseFloat(tcsSd.close || tcsPrice) - tcsPrice) / tcsPrice))).toFixed(2);
-
+    let itBase = 38450.00;
+    let itLive = (itBase * (1 + (itAvg / 100))).toFixed(2);
     updateIndexCard("#idx-niftyit", {
-        price: formatNum(itLivePrice),
-        change: tcsChange,
-        open: formatNum(itOpen),
-        high: formatNum(itHigh),
-        low: formatNum(itLow),
-        prev: formatNum(itClose)
+        price: formatNum(itLive),
+        change: itAvg,
+        open: formatNum((itBase * 0.995).toFixed(2)),
+        high: formatNum((parseFloat(itLive) * 1.006).toFixed(2)),
+        low: formatNum((itBase * 0.992).toFixed(2)),
+        prev: formatNum(itBase.toFixed(2))
     });
 }
 
@@ -329,7 +305,7 @@ function updateIndexCard(cardSelector, data) {
     }
 }
 
-// ─── 5. SECTOR PERFORMANCE (100% API DYNAMIC) ─────
+// ─── 5. SECTOR PERFORMANCE ────────────────────────
 function renderSectorPerformance(allStocks) {
     let sectorGrid = document.querySelector(".sector-grid");
     if (!sectorGrid || allStocks.length === 0) return;

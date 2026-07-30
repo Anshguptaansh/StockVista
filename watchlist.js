@@ -77,32 +77,38 @@ function loadWatchlistFromStorage() {
 function refreshLivePrices() {
     if (typeof fetchStockData !== "function" || watchlistData.length === 0) return;
 
-    watchlistData.forEach((item, index) => {
-        fetchStockData(item.name)
-            .then(data => {
-                let sd = data.stockDetailsReusableData || {};
-                let changePercent = parseFloat(sd.percentChange || item.changePercent || 0);
-                let changeStr = changePercent >= 0 ? `+${changePercent.toFixed(2)}%` : `${changePercent.toFixed(2)}%`;
-                let priceVal = parseFloat(data.currentPrice?.BSE || data.currentPrice?.NSE || item.priceRaw);
+    // Fetch sequentially with 200ms delay to prevent API burst rate limits
+    watchlistData.reduce((promiseChain, item, index) => {
+        return promiseChain.then(() => {
+            return new Promise((resolve) => {
+                fetchStockData(item.name)
+                    .then(data => {
+                        let sd = data.stockDetailsReusableData || {};
+                        let changePercent = parseFloat(sd.percentChange || item.changePercent || 0);
+                        let changeStr = changePercent >= 0 ? `+${changePercent.toFixed(2)}%` : `${changePercent.toFixed(2)}%`;
+                        let priceVal = parseFloat(data.currentPrice?.BSE || data.currentPrice?.NSE || item.priceRaw);
 
-                watchlistData[index] = {
-                    ...item,
-                    priceRaw: priceVal,
-                    price: `₹${data.currentPrice?.BSE || data.currentPrice?.NSE || item.price}`,
-                    changePercent: changePercent,
-                    change: changeStr,
-                    open: `₹${sd.open || item.open}`,
-                    high: `₹${sd.high || item.high}`,
-                    low: `₹${sd.low || item.low}`,
-                    marketCap: `₹${sd.marketCap || item.marketCap}`,
-                    sector: data.sector || item.sector
-                };
+                        watchlistData[index] = {
+                            ...item,
+                            priceRaw: priceVal,
+                            price: `₹${data.currentPrice?.BSE || data.currentPrice?.NSE || item.price}`,
+                            changePercent: changePercent,
+                            change: changeStr,
+                            open: `₹${sd.open || item.open}`,
+                            high: `₹${sd.high || item.high}`,
+                            low: `₹${sd.low || item.low}`,
+                            marketCap: `₹${sd.marketCap || item.marketCap}`,
+                            sector: data.sector || item.sector
+                        };
 
-                saveWatchlistToStorage();
-                renderWatchlist();
-            })
-            .catch(() => { });
-    });
+                        saveWatchlistToStorage();
+                        renderWatchlist();
+                    })
+                    .catch(() => { })
+                    .finally(() => setTimeout(resolve, 200));
+            });
+        });
+    }, Promise.resolve());
 }
 
 // ─── Update Header Statistics ───
