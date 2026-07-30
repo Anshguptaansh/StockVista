@@ -1,21 +1,18 @@
 // ═══════════════════════════════════════════════════════════
-//  StockVista — Shared API Logic (api.js)
-//  Common fetch, helper functions & market status used by
-//  both the Dashboard (Index.html) and Watchlist pages.
+//  StockVista — Shared API Client (api.js)
+//  Routes requests through secure Vercel Serverless Functions (/api/stock & /api/trending)
 // ═══════════════════════════════════════════════════════════
 
-const API_BASE = "https://stock.indianapi.in/stock";
-const API_KEY = "sk-live-m1UzmDYy6fHaaGKSKh7ByUYmvPhi7uqcTw8lODkD";
-
 // ─── Fetch stock data by company name ─────────────────────
-// Returns a Promise that resolves with the parsed JSON data
-// or rejects with an error message.
 function fetchStockData(companyName) {
-    return fetch(`${API_BASE}?name=${encodeURIComponent(companyName)}`, {
-        headers: {
-            "X-Api-Key": API_KEY,
-        },
-    })
+    let isFileProtocol = window.location.protocol === "file:";
+    let endpoint = isFileProtocol 
+        ? `https://stock.indianapi.in/stock?name=${encodeURIComponent(companyName)}`
+        : `/api/stock?name=${encodeURIComponent(companyName)}`;
+
+    let headers = isFileProtocol ? { "X-Api-Key": "sk-live-m1UzmDYy6fHaaGKSKh7ByUYmvPhi7uqcTw8lODkD" } : {};
+
+    return fetch(endpoint, { headers })
         .then((response) => {
             if (!response.ok) {
                 throw new Error(`API returned status ${response.status}`);
@@ -23,7 +20,7 @@ function fetchStockData(companyName) {
             return response.json();
         })
         .then((data) => {
-            if (!data || !data.companyName) {
+            if (!data || (!data.companyName && !data.trending_stocks)) {
                 throw new Error(`No data found for "${companyName}".`);
             }
             return data;
@@ -32,11 +29,14 @@ function fetchStockData(companyName) {
 
 // ─── Fetch trending stocks (Top Gainers & Losers) ────────
 function fetchTrendingStocks() {
-    return fetch("https://stock.indianapi.in/trending", {
-        headers: {
-            "X-Api-Key": API_KEY,
-        },
-    })
+    let isFileProtocol = window.location.protocol === "file:";
+    let endpoint = isFileProtocol 
+        ? "https://stock.indianapi.in/trending"
+        : "/api/trending";
+
+    let headers = isFileProtocol ? { "X-Api-Key": "sk-live-m1UzmDYy6fHaaGKSKh7ByUYmvPhi7uqcTw8lODkD" } : {};
+
+    return fetch(endpoint, { headers })
         .then((response) => {
             if (!response.ok) {
                 throw new Error(`API returned status ${response.status}`);
@@ -45,11 +45,7 @@ function fetchTrendingStocks() {
         });
 }
 
-// ─── HELPER: Find a value from an array by matching a keyword in the key name ───
-// Works with arrays like persharedata & mgmtEffectiveness
-// Each item looks like: { "key": "bookValueTangibleperShare...", "value": "123.45" }
-// We strip ALL spaces from both key and keyword before comparing,
-// so "book value" will match "bookValueTangibleperShare..."
+// ─── HELPER: Find a metric from keyMetrics array ──────────
 function findMetric(arr, keyword) {
     if (!arr || !Array.isArray(arr)) return "N/A";
     let cleanKeyword = keyword.toLowerCase().replace(/\s/g, "");
@@ -62,17 +58,15 @@ function findMetric(arr, keyword) {
 }
 
 // ─── MARKET STATUS CHECK ──────────────────────────────────
-// Updates the market_status element consistently across all pages.
 function checkMarketStatus() {
     let statusEl = document.getElementById("market_status");
     if (!statusEl) return;
 
-    // Convert to Indian Standard Time (IST)
     let now = new Date();
     let istTimeStr = now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" });
     let istDate = new Date(istTimeStr);
 
-    let day = istDate.getDay(); // 0-6 (Sun-Sat)
+    let day = istDate.getDay();
     let hours = istDate.getHours();
     let minutes = istDate.getMinutes();
 
@@ -96,6 +90,5 @@ function checkMarketStatus() {
     }
 }
 
-// Run market status check immediately and auto-refresh every 60s
 checkMarketStatus();
 setInterval(checkMarketStatus, 60000);
