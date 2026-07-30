@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>StockPulse — Live Market Intelligence</title>
+    <title>StockVista — Live Market Intelligence</title>
     <meta name="description" content="Look up any listed company and get real-time BSE/NSE prices, key management, market cap, peers, and more.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,7 +22,7 @@
                     <defs><linearGradient id="grad" x1="4" y1="8" x2="24" y2="20"><stop stop-color="#00E5A0"/><stop offset="1" stop-color="#00B4D8"/></linearGradient></defs>
                 </svg>
             </div>
-            <span class="brand-name">StockPulse</span>
+            <span class="brand-name">StockVista</span>
         </div>
         <div class="nav-links">
             <a href="#" class="nav-link active">Dashboard</a>
@@ -272,12 +272,12 @@
                         <span class="about-value mono" id="isin"></span>
                     </div>
                     <div class="about-row">
-                        <span class="about-label">CATEOGARY NAME</span>
+                        <span class="about-label">CATEGORY NAME</span>
                         <span class="about-value" id="cate_name"></span>
                     </div>
                     <div class="about-row">
-                        <span class="about-label">STANDARD DEVIDEND</span>
-                        <span class="about-value" id="std_dev""></span>
+                        <span class="about-label">STANDARD DEVIATION</span>
+                        <span class="about-value" id="std_dev"></span>
                     </div>
                 </div>
             </div>
@@ -302,16 +302,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <tr class="peer-name-main">
-                            <td class="peer-name">
-                                <span class="peer-logo">AP</span>
-                                Adani Total Gas
-                            </td>
-                            <td class="mono">784.55</td>
-                            <td class="change negative">-1.23%</td>
-                            <td class="mono">86,320</td>
-                            <td class="mono">98.42</td>
-                        </tr>
+                        <!-- Peer companies will be loaded dynamically -->
                     </tbody>
                 </table>
             </div>
@@ -326,31 +317,31 @@
             <div class="shareholding-grid">
                 <div class="share-card promoter">
                     <div class="share-bar-wrapper">
-                        <div class="share-bar" style="--fill: 50.49%"></div>
+                        <div class="share-bar" style="--fill: 0%"></div>
                     </div>
                     <span class="share-label">Promoters</span>
-                    <span class="share-value" id="share-promoter">50.49%</span>
+                    <span class="share-value" id="share-promoter">—</span>
                 </div>
                 <div class="share-card fii">
                     <div class="share-bar-wrapper">
-                        <div class="share-bar" style="--fill: 23.34%"></div>
+                        <div class="share-bar" style="--fill: 0%"></div>
                     </div>
                     <span class="share-label">FII / FPI</span>
-                    <span class="share-value" id="share-fii">23.34%</span>
+                    <span class="share-value" id="share-fii">—</span>
                 </div>
                 <div class="share-card dii">
                     <div class="share-bar-wrapper">
-                        <div class="share-bar" style="--fill: 14.82%"></div>
+                        <div class="share-bar" style="--fill: 0%"></div>
                     </div>
                     <span class="share-label">DII</span>
-                    <span class="share-value" id="share-dii">14.82%</span>
+                    <span class="share-value" id="share-dii">—</span>
                 </div>
                 <div class="share-card public">
                     <div class="share-bar-wrapper">
-                        <div class="share-bar" style="--fill: 11.35%"></div>
+                        <div class="share-bar" style="--fill: 0%"></div>
                     </div>
                     <span class="share-label">Public</span>
-                    <span class="share-value" id="share-public">11.35%</span>
+                    <span class="share-value" id="share-public">—</span>
                 </div>
             </div>
         </section>
@@ -361,7 +352,7 @@
     <footer class="footer" id="footer">
         <div class="footer-content">
             <p class="footer-text">Data sourced from public APIs. Prices may be delayed by 15 minutes.</p>
-            <p class="footer-copy">© 2026 StockPulse — Built for learning purposes</p>
+            <p class="footer-copy">© 2026 StockVista — Built for learning purposes</p>
         </div>
     </footer>
 

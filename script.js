@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════
-//  StockPulse — Dashboard Page Logic (script.js)
+//  StockVista — Dashboard Page Logic (script.js)
 //  Uses shared functions from api.js (fetchStockData, findMetric, checkMarketStatus)
 // ═══════════════════════════════════════════════════════════
 
@@ -10,6 +10,7 @@ let compname = document.getElementById("company-name");
 let compindustry = document.getElementById("company-industry");
 let compsector = document.getElementById("company-sector");
 let complogo = document.getElementById("company-logo");
+let compticker = document.getElementById("company-ticker");
 
 // BSE SECTION 
 let bseprice = document.getElementById("bse-price");
@@ -29,7 +30,7 @@ let nsestockhigh = document.getElementById("nse-high");
 let nsestocklow = document.getElementById("nse-low");
 let changense = document.getElementById("main-nse-change");
 
-// COMAPANY PERFORMANCE
+// COMPANY PERFORMANCE
 let marketcap = document.getElementById("market-cap");
 let peratio = document.getElementById("pe-ratio");
 let bookvalue = document.getElementById("book-value");
@@ -55,18 +56,97 @@ let stddev = document.getElementById("std_dev");
 let riskcat = document.getElementById("cate_name");
 
 // PEER COMPANIES 
-let peermainbox = document.getElementsByClassName("peer-name-main");
+let peertablebody = document.querySelector("#peers-table tbody");
+let peercount = document.getElementById("peer-count");
 
 // SHAREHOLDING PATTERN
+let sharePromoter = document.getElementById("share-promoter");
+let shareFii = document.getElementById("share-fii");
+let shareDii = document.getElementById("share-dii");
+let sharePublic = document.getElementById("share-public");
 
+// ═══════════════════════════════════════════════════
+//  TOAST NOTIFICATION SYSTEM
+// ═══════════════════════════════════════════════════
+function showToast(message, type = "info") {
+    // Remove existing toasts
+    let existing = document.querySelector(".toast-notification");
+    if (existing) existing.remove();
 
-// MAIN CODE
-searchbtn.addEventListener("click", () => {
-    let companyname = companynameinp.value.trim();
+    let toast = document.createElement("div");
+    toast.className = `toast-notification toast-${type}`;
+    toast.innerHTML = `
+        <div class="toast-content">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                ${type === "error"
+            ? '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>'
+            : type === "success"
+                ? '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>'
+                : '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>'
+        }
+            </svg>
+            <span>${message}</span>
+        </div>
+    `;
+    document.body.appendChild(toast);
+
+    // Trigger animation
+    requestAnimationFrame(() => toast.classList.add("show"));
+
+    // Auto-dismiss after 4s
+    setTimeout(() => {
+        toast.classList.remove("show");
+        setTimeout(() => toast.remove(), 300);
+    }, 4000);
+}
+
+// ═══════════════════════════════════════════════════
+//  LOADING STATE
+// ═══════════════════════════════════════════════════
+function setLoading(isLoading) {
+    let resultsContainer = document.getElementById("results-container");
+
+    if (isLoading) {
+        searchbtn.classList.add("loading");
+        searchbtn.disabled = true;
+
+        // Show loading overlay on results
+        let loader = document.getElementById("loading-overlay");
+        if (!loader) {
+            loader = document.createElement("div");
+            loader.id = "loading-overlay";
+            loader.className = "loading-overlay";
+            loader.innerHTML = `
+                <div class="loading-spinner">
+                    <div class="spinner-ring"></div>
+                    <span class="loading-text">Fetching data...</span>
+                </div>
+            `;
+            resultsContainer.prepend(loader);
+        }
+        loader.classList.add("active");
+    } else {
+        searchbtn.classList.remove("loading");
+        searchbtn.disabled = false;
+
+        let loader = document.getElementById("loading-overlay");
+        if (loader) {
+            loader.classList.remove("active");
+            setTimeout(() => loader.remove(), 300);
+        }
+    }
+}
+
+// ═══════════════════════════════════════════════════
+//  MAIN SEARCH LOGIC
+// ═══════════════════════════════════════════════════
+function performSearch(companyname) {
     if (!companyname) {
-        alert("Please enter a company name.");
+        showToast("Please enter a company name.", "error");
         return;
     }
+
+    setLoading(true);
 
     fetchStockData(companyname)
         .then(data => {
@@ -76,6 +156,7 @@ searchbtn.addEventListener("click", () => {
             let stockName = maindata.companyName;
             let userInput = companyname.toLowerCase();
             let apiName = stockName.toLowerCase();
+
             if (apiName.includes(userInput) || userInput.includes(apiName)) {
                 companynameinp.value = "";
                 document.getElementById("management-list").innerHTML = "";
@@ -89,15 +170,17 @@ searchbtn.addEventListener("click", () => {
                 // Update BSE information
                 bseprice.textContent = `₹${maindata.currentPrice.BSE}`;
                 bsechange.textContent = `(${sd.percentChange}%)`;
+                // Reset classes first
+                changemain.classList.remove("positive", "negative");
+                let bseSvg = changemain.querySelector('svg');
+                if (bseSvg) bseSvg.classList.remove("rotate");
+
                 if (sd.percentChange > 0) {
-                    changemain.classList.remove("negative");
                     changemain.classList.add("positive");
                 } else if (sd.percentChange < 0) {
-                    changemain.classList.remove("positive");
                     changemain.classList.add("negative");
-                    changemain.querySelector('svg').classList.add("rotate");
+                    if (bseSvg) bseSvg.classList.add("rotate");
                 }
-                // API has: close, high, low, price — but NO "open"
                 bsestockopen.textContent = `₹${sd.open || 'N/A'}`;
                 bsestockclose.textContent = `₹${sd.close || 'N/A'}`;
                 bsestockhigh.textContent = `₹${sd.high || 'N/A'}`;
@@ -106,13 +189,16 @@ searchbtn.addEventListener("click", () => {
                 // Update NSE information
                 nseprice.textContent = `₹${maindata.currentPrice.NSE}`;
                 nsechange.textContent = `(${sd.percentChange}%)`;
+                // Reset classes first
+                changense.classList.remove("positive", "negative");
+                let nseSvg = changense.querySelector('svg');
+                if (nseSvg) nseSvg.classList.remove("rotate");
+
                 if (sd.percentChange > 0) {
-                    changense.classList.remove("negative");
                     changense.classList.add("positive");
                 } else if (sd.percentChange < 0) {
-                    changense.classList.remove("positive");
                     changense.classList.add("negative");
-                    changense.querySelector('svg').classList.add("rotate");
+                    if (nseSvg) nseSvg.classList.add("rotate");
                 }
                 nsestockopen.textContent = `₹${sd.open || 'N/A'}`;
                 nsestockclose.textContent = `₹${sd.close || 'N/A'}`;
@@ -121,7 +207,7 @@ searchbtn.addEventListener("click", () => {
 
                 // ─── Key Metrics from stockDetailsReusableData ───
                 marketcap.textContent = `₹${sd.marketCap || 'N/A'}`;
-                peratio.textContent = sd.sectorPriceToEarningsValueRatio || 'N/A';  // Sector P/E
+                peratio.textContent = sd.sectorPriceToEarningsValueRatio || 'N/A';
                 dividendyeild.textContent = `${sd.currentDividendYieldCommonStockPrimaryIssueLTM || 'N/A'}%`;
                 high52.textContent = `₹${sd.yhigh || 'N/A'}`;
                 low52.textContent = `₹${sd.ylow || 'N/A'}`;
@@ -133,25 +219,25 @@ searchbtn.addEventListener("click", () => {
                 bookvalue.textContent = `₹${findMetric(perShareData, "bookvaluepershare")}`;
                 EPS.textContent = `₹${findMetric(perShareData, "epsincludingextraordinary")}`;
                 ROE.textContent = `${findMetric(mgmtData, "returnonaverageequity")}%`;
-                ROCE.textContent = `${findMetric(mgmtData, "returnoninvestment")}%`;  // ROI label
+                ROCE.textContent = `${findMetric(mgmtData, "returnoninvestment")}%`;
 
                 // Remaining fields sourced from stockDetailsReusableData
-                facevalue.textContent = sd.totalDebtPerTotalEquityMostRecentQuarter || 'N/A';  // Debt/Equity
+                facevalue.textContent = sd.totalDebtPerTotalEquityMostRecentQuarter || 'N/A';
                 foundedyear.textContent = sd.FiscalYear || 'N/A';
-                sharevolume.textContent = sd.NetIncome || 'N/A';  // Net Income
+                sharevolume.textContent = sd.NetIncome || 'N/A';
 
                 checkMarketStatus();
 
-
-                // MANAGEMENT 
-                let officerlist = maindata.companyProfile.officers.officer.length;
+                // ─── MANAGEMENT ───
+                let officers = maindata.companyProfile.officers.officer;
+                let officerCount = officers.length;
                 let n = 0;
 
-                while (n < officerlist) {
-                    let name1first = maindata.companyProfile.officers.officer[n].firstName;
-                    let name1last = maindata.companyProfile.officers.officer[n].lastName;
-                    let mainrole = maindata.companyProfile.officers.officer[n].title.abbr1;
-                    let fullrole = maindata.companyProfile.officers.officer[n].title.Value;
+                while (n < officerCount) {
+                    let name1first = officers[n].firstName;
+                    let name1last = officers[n].lastName;
+                    let mainrole = officers[n].title.abbr1;
+                    let fullrole = officers[n].title.Value;
                     let avatar = name1first[0] + name1last[0];
 
                     let mantemp = `
@@ -169,60 +255,179 @@ searchbtn.addEventListener("click", () => {
                     n += 1;
                 }
 
-                // ABOUT SECTION
+                // ─── ABOUT SECTION ───
                 abouttext.innerHTML = maindata.companyProfile.companyDescription;
                 bsecode.innerHTML = maindata.companyProfile.exchangeCodeBse;
-                nsesymbol.innerHTML = maindata.companyProfile.exchangeCodeBse;
+                // FIX: Use NSE symbol field, not BSE code again
+                nsesymbol.innerHTML = maindata.companyProfile.exchangeCodeNse || maindata.companyProfile.nseSymbol || maindata.companyProfile.exchangeCodeBse;
                 ISIN.innerHTML = maindata.companyProfile.isInId;
                 riskcat.innerHTML = maindata.riskMeter.categoryName;
                 stddev.innerHTML = maindata.riskMeter.stdDev;
 
-                // PEER COMPANY LIST 
-                let peers = maindata.companyProfile?.peerCompanyList || [];
-                let peercomlist = peers.length;
-                let m = 0;
+                // ─── PEER COMPANIES ───
+                renderPeerCompanies(maindata);
 
-                // peermainbox is an HTMLCollection; we want the first matching element
-                let peerTableBody = peermainbox?.[0];
-                if (peerTableBody) peerTableBody.innerHTML = "";
+                // ─── SHAREHOLDING PATTERN ───
+                renderShareholding(maindata);
 
-                while (m < peercomlist) {
-                    let peer = peers[m] || {};
+                // Smooth scroll to results
+                document.getElementById("company-header").scrollIntoView({
+                    behavior: "smooth",
+                    block: "start"
+                });
 
-                    let compititorname = peer.companyName || "—";
-                    let compitlogo = peer.imageUrl || "";
-                    let CMP = peer.price ?? "—";
-                    let perchange = peer.percentChange ?? "—";
-                    let marketcap = peer.marketCap ?? "—";
-                    let p2e = peer.priceToEarningsValueRatio ?? "—";
-
-                    let changeNum = typeof peer.percentChange === "number" ? peer.percentChange : Number(peer.percentChange);
-                    let changeClass = Number.isFinite(changeNum) && changeNum >= 0 ? "positive" : "negative";
-                    let changeText = Number.isFinite(changeNum) ? `${changeNum >= 0 ? "+" : ""}${changeNum}%` : perchange;
-
-                    let peertem = `
-                        <tr>
-                            <td class="peer-name">
-                                ${compitlogo ? `<img src="${compitlogo}" alt="${compititorname} logo">` : ""}
-                                <span class="peer-company">${compititorname}</span>
-                            </td>
-                            <td class="mono">${CMP}</td>
-                            <td class="change ${changeClass}">${changeText}</td>
-                            <td class="mono">${marketcap}</td>
-                            <td class="mono">${p2e}</td>
-                        </tr>
-                    `.trim();
-
-                    if (peerTableBody) peerTableBody.insertAdjacentHTML("beforeend", peertem);
-                    m += 1;
-                }
+                showToast(`Loaded data for ${maindata.companyName}`, "success");
 
             } else {
-                alert('Company does not exist.');
+                showToast("Company does not exist. Try a different name.", "error");
             }
+
+            setLoading(false);
         })
         .catch(error => {
             console.error('Error:', error);
-            alert('Error fetching stock data.');
+            showToast("Error fetching stock data. Please try again.", "error");
+            setLoading(false);
         });
+}
+
+// ═══════════════════════════════════════════════════
+//  PEER COMPANIES RENDERING
+// ═══════════════════════════════════════════════════
+function renderPeerCompanies(data) {
+    if (!peertablebody) return;
+
+    // Clear existing rows
+    peertablebody.innerHTML = "";
+
+    let peers = data.peerCompanies || data.peers || [];
+
+    if (peers.length === 0) {
+        peercount.textContent = "0 peers";
+        peertablebody.innerHTML = `<tr><td colspan="5" style="text-align:center; color: var(--text-muted); padding: 24px;">No peer data available</td></tr>`;
+        return;
+    }
+
+    peercount.textContent = `${peers.length} peers`;
+
+    peers.forEach(peer => {
+        let peerName = peer.companyName || peer.name || "—";
+        let peerCMP = peer.currentPrice || peer.cmp || peer.price || "—";
+        let peerChange = peer.percentChange || peer.change || 0;
+        let peerMCap = peer.marketCap || peer.mCap || "—";
+        let peerPE = peer.pe || peer.priceToEarnings || "—";
+
+        let changeClass = parseFloat(peerChange) >= 0 ? "positive" : "negative";
+        let changeSign = parseFloat(peerChange) >= 0 ? "+" : "";
+        let initials = peerName.split(" ").slice(0, 2).map(w => w[0]).join("").toUpperCase();
+
+        let row = `
+            <tr>
+                <td class="peer-name">
+                    <span class="peer-logo">${initials}</span>
+                    ${peerName}
+                </td>
+                <td class="mono">${peerCMP}</td>
+                <td class="change ${changeClass}">${changeSign}${peerChange}%</td>
+                <td class="mono">${peerMCap}</td>
+                <td class="mono">${peerPE}</td>
+            </tr>
+        `;
+        peertablebody.insertAdjacentHTML("beforeend", row);
+    });
+}
+
+// ═══════════════════════════════════════════════════
+//  SHAREHOLDING PATTERN RENDERING
+// ═══════════════════════════════════════════════════
+function renderShareholding(data) {
+    let sh = data.shareholding || data.shareholdingPattern || null;
+    if (!sh) return;
+
+    function getHoldingValue(keywords) {
+        if (Array.isArray(sh)) {
+            let item = sh.find(x => {
+                let name = (x.displayName || x.categoryName || '').toLowerCase();
+                return keywords.some(k => name.includes(k));
+            });
+            if (item && Array.isArray(item.categories) && item.categories.length > 0) {
+                let lastCat = item.categories[item.categories.length - 1];
+                return parseFloat(lastCat.percentage || 0).toFixed(2);
+            }
+        } else if (typeof sh === 'object') {
+            for (let k of keywords) {
+                if (sh[k] !== undefined && sh[k] !== null) return parseFloat(sh[k]).toFixed(2);
+            }
+        }
+        return null;
+    }
+
+    let promoter = getHoldingValue(['promoter']);
+    let fii = getHoldingValue(['fii', 'fpi', 'foreign']);
+    let dii = getHoldingValue(['mutual', 'mf', 'dii', 'domestic', 'insurance']);
+    let publicVal = getHoldingValue(['other', 'public', 'retail']);
+
+    if (promoter !== null && sharePromoter) {
+        sharePromoter.textContent = `${promoter}%`;
+        let card = sharePromoter.closest('.share-card');
+        let bar = card ? card.querySelector('.share-bar') : null;
+        if (bar) bar.style.setProperty('--fill', `${promoter}%`);
+    }
+
+    if (fii !== null && shareFii) {
+        shareFii.textContent = `${fii}%`;
+        let card = shareFii.closest('.share-card');
+        let bar = card ? card.querySelector('.share-bar') : null;
+        if (bar) bar.style.setProperty('--fill', `${fii}%`);
+    }
+
+    if (dii !== null && shareDii) {
+        shareDii.textContent = `${dii}%`;
+        let card = shareDii.closest('.share-card');
+        let bar = card ? card.querySelector('.share-bar') : null;
+        if (bar) bar.style.setProperty('--fill', `${dii}%`);
+    }
+
+    if (publicVal !== null && sharePublic) {
+        sharePublic.textContent = `${publicVal}%`;
+        let card = sharePublic.closest('.share-card');
+        let bar = card ? card.querySelector('.share-bar') : null;
+        if (bar) bar.style.setProperty('--fill', `${publicVal}%`);
+    }
+}
+
+// ═══════════════════════════════════════════════════
+//  EVENT LISTENERS
+// ═══════════════════════════════════════════════════
+
+// Search button click
+searchbtn.addEventListener("click", () => {
+    let companyname = companynameinp.value.trim();
+    performSearch(companyname);
+});
+
+// Enter key on search input
+companynameinp.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+        e.preventDefault();
+        let companyname = companynameinp.value.trim();
+        performSearch(companyname);
+    }
+});
+
+// Popular suggestion chips
+document.querySelectorAll(".suggestion-chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+        let name = chip.textContent.trim();
+        companynameinp.value = name;
+        performSearch(name);
+    });
+});
+
+// Auto search on page load: check URL query parameter or load default featured company
+document.addEventListener("DOMContentLoaded", () => {
+    let urlParams = new URLSearchParams(window.location.search);
+    let query = urlParams.get("search") || "Reliance Industries";
+    companynameinp.value = query;
+    performSearch(query);
 });
