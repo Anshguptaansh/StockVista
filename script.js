@@ -148,24 +148,6 @@ function performSearch(companyname) {
 
     setLoading(true);
 
-    // Filter out current company from query list
-    peerQueries = peerQueries.filter(q => !currentName.includes(q.toLowerCase()) && !q.toLowerCase().includes(currentName));
-
-    // Fetch peer quotes sequentially with 150ms delay to prevent rate limits
-    peerQueries.reduce((promiseChain, q) => {
-        return promiseChain.then(results => {
-            return new Promise(resolve => {
-                fetchStockData(q)
-                    .then(res => { if (res) results.push(res); })
-                    .catch(() => { })
-                    .finally(() => {
-                        setTimeout(() => resolve(results), 150);
-                    });
-            });
-        });
-    }, Promise.resolve([])).then(results => {
-        let validPeers = results.filter(p => p && p.companyName);
-
     fetchStockData(companyname)
         .then(data => {
             maindata = data;

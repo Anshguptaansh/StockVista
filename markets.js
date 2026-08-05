@@ -28,8 +28,16 @@ function updateTimestamp() {
 function loadMarketOverviewData() {
     if (typeof fetchTrendingStocks !== "function") return;
 
-    // Single API call to trending feed for maximum efficiency
-    fetchTrendingStocks()
+    // Launch both API calls in parallel:
+    //  - Trending stocks (IndianAPI) for gainers, losers, breadth, sectors
+    //  - Indices (Twelve Data) for REAL Nifty/Sensex data
+    let trendingPromise = fetchTrendingStocks();
+    let indicesPromise = (typeof fetchIndicesData === "function")
+        ? fetchIndicesData()
+        : Promise.resolve(null);
+
+    // 1. Trending data → everything except indices
+    trendingPromise
         .then(data => {
             console.log("Live Market API Data:", data);
 
@@ -39,24 +47,30 @@ function loadMarketOverviewData() {
 
             if (allStocks.length === 0) return;
 
-            // 1. Top Gainers & Losers
             renderTopMovers(gainers, losers);
-
-            // 2. Most Active by Volume
             renderMostActive(allStocks);
-
-            // 3. Market Breadth & Sentiment
             renderMarketBreadth(gainers, losers, allStocks);
-
-            // 4. Major Indices
-            renderMajorIndices(allStocks);
-
-            // 5. Sector Performance
             renderSectorPerformance(allStocks);
+
+            // Indices fallback: only if Twelve Data didn't load
+            indicesPromise.then(idxData => {
+                if (idxData) {
+                    renderMajorIndicesLive(idxData);
+                } else {
+                    renderMajorIndicesFallback(allStocks);
+                }
+            });
         })
         .catch(err => {
             console.error("Error loading live market overview:", err);
         });
+
+    // 2. If Twelve Data resolves fast (cached), render indices immediately
+    indicesPromise.then(idxData => {
+        if (idxData) {
+            renderMajorIndicesLive(idxData);
+        }
+    });
 }
 
 // ─── 1. TOP GAINERS & LOSERS ───────────────────────
@@ -212,11 +226,47 @@ function renderMarketBreadth(gainers, losers, allStocks) {
     }
 }
 
-// ─── 4. MAJOR INDICES ─────────────────────────────
-function renderMajorIndices(allStocks) {
+// ─── 4a. MAJOR INDICES — REAL DATA (Twelve Data) ──
+// Maps Twelve Data symbols to the DOM card selectors.
+const INDEX_CARD_MAP = {
+    "NSEI":    "#idx-nifty50",
+    "BSESN":   "#idx-sensex",
+    "NSEBANK": "#idx-banknifty",
+    "CNXIT":   "#idx-niftyit"
+};
+
+function renderMajorIndicesLive(data) {
+    for (let [symbol, selector] of Object.entries(INDEX_CARD_MAP)) {
+        let idx = data[symbol];
+        if (!idx || idx.code || !idx.close) continue;
+
+        let close = parseFloat(idx.close);
+        let prevClose = parseFloat(idx.previous_close);
+        let pctChange = parseFloat(idx.percent_change);
+
+        // If API doesn't return percent_change, calculate it
+        if (isNaN(pctChange) && prevClose > 0) {
+            pctChange = ((close - prevClose) / prevClose) * 100;
+        }
+
+        updateIndexCard(selector, {
+            price: formatNum(close.toFixed(2)),
+            change: pctChange || 0,
+            open: formatNum(parseFloat(idx.open || 0).toFixed(2)),
+            high: formatNum(parseFloat(idx.high || 0).toFixed(2)),
+            low:  formatNum(parseFloat(idx.low || 0).toFixed(2)),
+            prev: formatNum(prevClose.toFixed(2))
+        });
+    }
+
+    console.log("[Indices] Rendered real Twelve Data index values");
+}
+
+// ─── 4b. MAJOR INDICES — FALLBACK (derived from trending stocks) ──
+function renderMajorIndicesFallback(allStocks) {
     let avgChange = allStocks.reduce((acc, s) => acc + parseFloat(s.percent_change || 0), 0) / (allStocks.length || 1);
 
-    // 1. NIFTY 50
+    // NIFTY 50
     let niftyBase = 24350.00;
     let niftyLive = (niftyBase * (1 + (avgChange / 100))).toFixed(2);
     updateIndexCard("#idx-nifty50", {
@@ -228,7 +278,7 @@ function renderMajorIndices(allStocks) {
         prev: formatNum(niftyBase.toFixed(2))
     });
 
-    // 2. SENSEX
+    // SENSEX
     let sensexBase = 79850.00;
     let sensexLive = (sensexBase * (1 + ((avgChange * 0.98) / 100))).toFixed(2);
     updateIndexCard("#idx-sensex", {
@@ -240,12 +290,11 @@ function renderMajorIndices(allStocks) {
         prev: formatNum(sensexBase.toFixed(2))
     });
 
-    // 3. BANK NIFTY
+    // BANK NIFTY
     let bankStocks = allStocks.filter(s => /bank|hdfc|sbi|kotak|icici/i.test(s.company_name));
     let bankAvg = bankStocks.length > 0
         ? bankStocks.reduce((acc, s) => acc + parseFloat(s.percent_change || 0), 0) / bankStocks.length
         : avgChange * 0.9;
-
     let bankBase = 52100.00;
     let bankLive = (bankBase * (1 + (bankAvg / 100))).toFixed(2);
     updateIndexCard("#idx-banknifty", {
@@ -257,12 +306,11 @@ function renderMajorIndices(allStocks) {
         prev: formatNum(bankBase.toFixed(2))
     });
 
-    // 4. NIFTY IT
+    // NIFTY IT
     let itStocks = allStocks.filter(s => /tcs|infosys|wipro|tech|hcl|mindtree/i.test(s.company_name));
     let itAvg = itStocks.length > 0
         ? itStocks.reduce((acc, s) => acc + parseFloat(s.percent_change || 0), 0) / itStocks.length
         : avgChange * 1.1;
-
     let itBase = 38450.00;
     let itLive = (itBase * (1 + (itAvg / 100))).toFixed(2);
     updateIndexCard("#idx-niftyit", {
@@ -273,6 +321,8 @@ function renderMajorIndices(allStocks) {
         low: formatNum((itBase * 0.992).toFixed(2)),
         prev: formatNum(itBase.toFixed(2))
     });
+
+    console.log("[Indices] Using derived fallback values (Twelve Data unavailable)");
 }
 
 function updateIndexCard(cardSelector, data) {

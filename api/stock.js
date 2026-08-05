@@ -30,7 +30,10 @@ export default async function handler(req, res) {
         }
     }
 
-    const apiKey = process.env.INDIAN_API_KEY || "sk-live-m1UzmDYy6fHaaGKSKh7ByUYmvPhi7uqcTw8lODkD";
+    const apiKey = process.env.INDIAN_API_KEY;
+    if (!apiKey) {
+        return res.status(500).json({ error: 'INDIAN_API_KEY is not configured.' });
+    }
 
     try {
         const apiRes = await fetch(`https://stock.indianapi.in/stock?name=${encodeURIComponent(name)}`, {
